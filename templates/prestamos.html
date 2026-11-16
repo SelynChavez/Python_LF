@@ -93,7 +93,7 @@
                                             <span class="badge bg-secondary">Pagado</span>
                                         {% endif %}
                                     </td>
-                                    <td style="text-align:center"><small>{{ 'C' if prestamo.tipo_caja == 'CAJA' else 'E' }}</small></td>
+                                    <td style="text-align:center"><small>{{ 'B' if prestamo.tipo_caja == 'BANCOS' else 'E' }}</small></td>
                                     <td>
                                         {% if prestamo.estado == 'pendiente' or prestamo.estado == 'evaluacion' %}
                                         <form action="{{ url_for('prestamos.aprobar_prestamo', prestamo_id=prestamo.id) }}"
@@ -237,7 +237,7 @@
                         <label for="editTipoCaja" class="form-label">Tipo de Caja</label>
                         <select class="form-select" id="editTipoCaja" name="tipo_caja">
                             <option value="EFECTIVO">EFECTIVO</option>
-                            <option value="CAJA">CAJA</option>
+                            <option value="BANCOS">BANCOS</option>
                         </select>
                     </div>
 
