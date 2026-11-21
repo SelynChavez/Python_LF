@@ -1,0 +1,7 @@
+{
+  "fecha_inicio": "2026-09-22",
+  "fecha_fin": "2026-11-21",
+  "saldo_inicial": 0,
+  "ingresos": ["AP.ESPECIAL", "CCH.JICAM"],
+  "salidas": ["634905", "6369"]
+}

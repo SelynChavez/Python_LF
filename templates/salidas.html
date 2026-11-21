@@ -36,6 +36,33 @@
         color: white;
     }
 
+    /* Tabla de salidas: filas más compactas y columnas de estado/acciones ajustadas */
+    .salidas-tabla th,
+    .salidas-tabla td {
+        padding: 2px 6px;
+        line-height: 1.2;
+        font-size: 0.875rem;
+        vertical-align: middle;
+    }
+    .salidas-tabla .col-estrecha {
+        width: 1%;
+        white-space: nowrap;
+    }
+    .salidas-tabla .btn-action {
+        padding: 1px 6px;
+        font-size: 0.75rem;
+    }
+    .salidas-tabla .badge-estado {
+        padding: 2px 8px;
+        font-size: 0.7rem;
+    }
+    .salidas-tabla .file-link {
+        white-space: nowrap;
+    }
+    .salidas-tabla .chk-rep1 {
+        margin: 0;
+    }
+
 </style>
 {% endblock %}
 
@@ -89,7 +116,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="table-container">
-                    <table class="table table-compact table-hover">
+                    <table class="table table-compact table-hover salidas-tabla">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -98,9 +125,10 @@
                                 <th>Beneficiario</th>
                                 <th>Documento</th>
                                 <th>Monto</th>
-                                <th>Estado</th>
-                                <th>Archivo</th>
-                                <th>Acciones</th>
+                                <th class="col-estrecha">Estado</th>
+                                <th class="col-estrecha">Archivo</th>
+                                <th class="col-estrecha text-center" title="Marcar para el informe">Rep.1</th>
+                                <th class="col-estrecha">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-resultados">
@@ -283,7 +311,7 @@
                 
                 const archivoHtml = item.archivo 
                     ? `<a href="#" class="file-link" onclick="verPDF('${item.archivo}', ${item.id})">
-                        <i class="bi bi-file-pdf text-danger"></i> Ver PDF
+                        <i class="bi bi-file-pdf text-danger"></i> PDF
                        </a>`
                     : `<button class="btn btn-sm btn-outline-primary btn-action" onclick="mostrarUploadModal(${item.id})">
                         <i class="bi bi-upload"></i>
@@ -313,14 +341,47 @@
                         <br><small class="text-muted">${item.periodo || ''}</small>
                     </td>
                     <td class="fw-bold text-success" style="text-align:right">S/${Number(item.monto).toFixed(2)}</td>
-                    <td><span class="badge-estado ${estadoClass}">${item.estado}</span></td>
-                    <td>${archivoHtml}</td>
-                    <td>${acciones}</td>
+                    <td class="col-estrecha"><span class="badge-estado ${estadoClass}">${item.estado}</span></td>
+                    <td class="col-estrecha">${archivoHtml}</td>
+                    <td class="col-estrecha text-center">
+                        <input type="checkbox" class="form-check-input chk-rep1" data-id="${item.id}"
+                               ${item.check_rep1 === 'S' ? 'checked' : ''}
+                               onchange="actualizarCheckRep1(this)">
+                    </td>
+                    <td class="col-estrecha">${acciones}</td>
                 `;
                 tbody.appendChild(fila);
             });
         }
         
+        // Guarda en línea el campo check_rep1 de a_salidas al marcar/desmarcar
+        function actualizarCheckRep1(checkbox) {
+            const id = checkbox.dataset.id;
+            const valor = checkbox.checked ? 'S' : 'N';
+            checkbox.disabled = true;
+
+            fetch('/actualizar_check_rep1', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id: id, valor: valor})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (!data.success) {
+                    checkbox.checked = !checkbox.checked;
+                    alert('Error al guardar: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                checkbox.checked = !checkbox.checked;
+                alert('Error de conexión al guardar');
+            })
+            .finally(() => {
+                checkbox.disabled = false;
+            });
+        }
+
         // Abre el formato de firma de una salida en otra pestaña
         function verFormatoSalida(id) {
             window.open(`/salidas/pdf/${id}`, '_blank');

@@ -351,6 +351,28 @@ def anular_salida():
         return jsonify({'success': False, 'error': str(e)})
 
 
+@io_cash_bp.route('/actualizar_check_rep1', methods=['POST'])
+def actualizar_check_rep1():
+    try:
+        data = request.get_json(silent=True) or {}
+        id_registro = data.get('id')
+        valor = 'S' if data.get('valor') in (True, 'S', 's', 1, '1') else 'N'
+        if not id_registro:
+            return jsonify({'success': False, 'error': 'Falta el id'})
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(sqlconstants.UPD_SALIDA_CHECK_REP1, (valor, id_registro))
+            conn.commit()
+            return jsonify({'success': True, 'valor': valor})
+        finally:
+            cursor.close()
+            conn.close()
+    except Exception as e:
+        current_app.logger.error(f"Error al actualizar check_rep1: {str(e)}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @io_cash_bp.route('/reg_ingresos', methods=['GET'])
 def reg_ingresos():
     hoy = datetime.datetime.now().date()

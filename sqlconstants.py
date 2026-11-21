@@ -397,6 +397,7 @@ DELETE_PRODUCTO = 'DELETE FROM a_productos WHERE id = %s'
 UPD_SALIDA_ANULADO = "UPDATE a_salidas SET estado = 'ANULADO', modified = CURRENT_TIMESTAMP WHERE id = %s"
 SEL_SALIDA_ARCHIVO = "SELECT archivo FROM a_salidas WHERE id = %s"
 UPD_SALIDA_ARCHIVO = "UPDATE a_salidas SET archivo = %s, modified = CURRENT_TIMESTAMP WHERE id = %s"
+UPD_SALIDA_CHECK_REP1 = "UPDATE a_salidas SET check_rep1 = %s WHERE id = %s"
 SELECT_1_SALIDA = "SELECT * FROM a_salidas WHERE id = %s"
 SEL_DESCRIPCION_TIPO_SALIDA = "SELECT descripcion FROM a_tipos WHERE tipo = 'SALIDA' AND codigo = %s"
 SELECT_1_INGRESO = "SELECT * FROM a_ingresos WHERE id = %s"
