@@ -219,6 +219,157 @@ def rep_salidas_entre_fechas():
                          tipos_salida=tipos_salida, tipos_beneficiario=tipos_beneficiario, usuarios=usuarios)
 
 
+# ---------------------------------------------------------------------------
+# Reporte de movimientos y saldos en TEXTO
+#   Ingresos : aportes AP.ESPECIAL y CCH.JICAM (a_recibos_detalle + a_recibos.active='S')
+#   Egresos  : salidas CONFIRMADAS con check_rep1 = 'S' (a_salidas)
+#   El saldo siempre se calcula desde FECHA_BASE_SALDO; el filtro solo
+#   decide desde qué fecha se muestran las líneas del texto.
+# ---------------------------------------------------------------------------
+FECHA_BASE_SALDO = datetime.date(2026, 9, 22)
+APORTES_INGRESO_SALDO = {'AP.ESPECIAL': 'Aporte Especial', 'CCH.JICAM': 'Cochera Jicamarca'}
+
+
+def _fmt_monto(valor):
+    return f"{float(valor):,.2f}"
+
+
+def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
+    connection = get_db_connection()
+    if not connection:
+        raise RuntimeError('No se pudo conectar a la base de datos')
+    cursor = connection.cursor(dictionary=True)
+    try:
+        marcas = ','.join(['%s'] * len(APORTES_INGRESO_SALDO))
+        cursor.execute(
+            f"""SELECT DATE(r.fecha) AS fecha, rd.aporte, COUNT(*) AS n, SUM(rd.monto) AS total
+                  FROM a_recibos_detalle rd
+                  JOIN a_recibos r ON r.id = rd.recibo AND r.active = 'S'
+                 WHERE r.fecha BETWEEN %s AND %s AND rd.aporte IN ({marcas})
+                 GROUP BY DATE(r.fecha), rd.aporte""",
+            [FECHA_BASE_SALDO, fecha_calculo_fin, *APORTES_INGRESO_SALDO.keys()],
+        )
+        ingresos = cursor.fetchall()
+
+        cursor.execute(
+            """SELECT fecha_solicitud AS fecha, id, beneficiario_nombre, tipo_salida, monto
+                 FROM a_salidas
+                WHERE estado = 'CONFIRMADO' AND check_rep1 = 'S'
+                  AND fecha_solicitud BETWEEN %s AND %s
+                ORDER BY fecha_solicitud, id""",
+            [FECHA_BASE_SALDO, fecha_calculo_fin],
+        )
+        salidas = cursor.fetchall()
+    finally:
+        cursor.close()
+        connection.close()
+
+    # Movimientos: (fecha, orden, glosa, ingreso, egreso)
+    movimientos = []
+    for r in ingresos:
+        glosa = f"{APORTES_INGRESO_SALDO[r['aporte']]} ({r['n']} recibos)"
+        movimientos.append((r['fecha'], 0, glosa, float(r['total']), 0.0))
+    for s in salidas:
+        nombre = (s['beneficiario_nombre'] or '').strip()
+        if nombre and nombre == nombre.upper():
+            nombre = ' '.join(w.capitalize() for w in nombre.split())
+        glosa = f"{nombre or 'Sin beneficiario'} - Salida {s['tipo_salida']}"
+        movimientos.append((s['fecha'], 1, glosa, 0.0, float(s['monto'])))
+    movimientos.sort(key=lambda m: (m[0], m[1], m[2]))
+
+    saldo = 0.0
+    saldo_inicio_mostrar = None
+    lineas = []
+    tot_ing = tot_egr = 0.0
+    for fecha, _, glosa, ing, egr in movimientos:
+        if fecha < fecha_mostrar_ini:
+            saldo += ing - egr
+            continue
+        if saldo_inicio_mostrar is None:
+            saldo_inicio_mostrar = saldo
+        saldo += ing - egr
+        tot_ing += ing
+        tot_egr += egr
+        lineas.append((fecha, glosa, ing, egr, saldo))
+    if saldo_inicio_mostrar is None:
+        saldo_inicio_mostrar = saldo
+
+    # Saldo de apertura del periodo mostrado = saldo acumulado antes de fecha_mostrar_ini
+    saldo_apertura = saldo_inicio_mostrar
+    return {
+        'lineas': lineas,
+        'saldo_apertura': saldo_apertura,
+        'total_ingresos': tot_ing,
+        'total_egresos': tot_egr,
+        'saldo_final': saldo,
+    }
+
+
+def formatear_texto_saldo(resultado, fecha_mostrar_ini, fecha_calculo_fin):
+    ancho_glosa = 52
+    cab = f"{'Fecha':<11}{'Glosa':<{ancho_glosa}}{'Ingresos':>13}{'Egresos':>13}{'Saldo':>15}"
+    linea_sep = '-' * len(cab)
+    out = [
+        'REPORTE DE MOVIMIENTOS Y SALDOS - E.T. LAS FLORES',
+        f"Mostrar desde: {fecha_mostrar_ini:%d/%m/%Y}   Calculo hasta: {fecha_calculo_fin:%d/%m/%Y}",
+        f"(El saldo se calcula desde {FECHA_BASE_SALDO:%d/%m/%Y})",
+        '',
+        cab,
+        linea_sep,
+        f"{'':<11}{'Saldo al inicio del periodo':<{ancho_glosa}}{'':>13}{'':>13}{_fmt_monto(resultado['saldo_apertura']):>15}",
+    ]
+    for fecha, glosa, ing, egr, saldo in resultado['lineas']:
+        glosa_corta = glosa if len(glosa) <= ancho_glosa else glosa[:ancho_glosa - 3] + '...'
+        out.append(
+            f"{fecha:%d/%m/%Y} {glosa_corta:<{ancho_glosa}}"
+            f"{_fmt_monto(ing):>13}"
+            f"{_fmt_monto(egr):>13}"
+            f"{_fmt_monto(saldo):>15}"
+        )
+    out.append(linea_sep)
+    out.append(
+        f"{'TOTAL':<11}{'':<{ancho_glosa}}"
+        f"{_fmt_monto(resultado['total_ingresos']):>13}"
+        f"{_fmt_monto(resultado['total_egresos']):>13}"
+        f"{_fmt_monto(resultado['saldo_final']):>15}"
+    )
+    return '\n'.join(out)
+
+
+@reportes_bp.route('/rep_saldo_texto')
+@login_required
+def rep_saldo_texto():
+    if session.get('user_rol') != 'ADMIN':
+        flash('Acceso denegado.', 'danger')
+        return redirect(url_for('dashboard.dashboard'))
+
+    hoy = datetime.date.today()
+    try:
+        f_ini = datetime.datetime.strptime(request.args.get('fecha_mostrar_inicial') or FECHA_BASE_SALDO.isoformat(), '%Y-%m-%d').date()
+        f_fin = datetime.datetime.strptime(request.args.get('fecha_calculo_final') or hoy.isoformat(), '%Y-%m-%d').date()
+    except ValueError:
+        flash('Fechas no válidas.', 'danger')
+        f_ini, f_fin = FECHA_BASE_SALDO, hoy
+
+    texto = None
+    if request.args.get('generar'):
+        if f_fin < f_ini:
+            flash('La fecha final de cálculo no puede ser menor que la fecha inicial.', 'danger')
+        else:
+            try:
+                resultado = generar_texto_saldo(max(f_ini, FECHA_BASE_SALDO), f_fin)
+                texto = formatear_texto_saldo(resultado, max(f_ini, FECHA_BASE_SALDO), f_fin)
+            except Exception as e:
+                current_app.logger.error(f"Error en reporte de saldo texto: {e}")
+                flash(f'Error al generar el reporte: {e}', 'danger')
+
+    return render_template('rep_saldo_texto.html',
+                           fecha_mostrar_inicial=f_ini.isoformat(),
+                           fecha_calculo_final=f_fin.isoformat(),
+                           fecha_base=FECHA_BASE_SALDO.isoformat(),
+                           texto=texto)
+
+
 @reportes_bp.route('/rep_ingresos_entre_fechas')
 @login_required
 def rep_ingresos_entre_fechas():

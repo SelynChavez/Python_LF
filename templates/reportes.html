@@ -114,6 +114,17 @@
 
     <div class="col-md-6 col-lg-3 mb-4">
         <div class="card dashboard-card">
+            <p><b>Reporte de Movimientos y Saldos (Texto)</b></p>
+            <small class="text-muted">Aportes y salidas marcadas Rep.1, en texto para copiar</small>
+            <a href="{{ url_for('reportes.rep_saldo_texto') if session.user_rol == 'ADMIN' else '#' }}"
+               class="btn btn-primary {{ 'disabled' if session.user_rol != 'ADMIN' }}">
+                <i class="bi bi-file-text"></i> Saldo en Texto
+            </a>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3 mb-4">
+        <div class="card dashboard-card">
             <p><b>Reporte de Control de Pagos Préstamos</b></p>
             <small class="text-muted">Control de pagos y deudas de préstamos</small>
             <a href="{{ url_for('reportes.rep_control_pagos_prestamos') if session.user_rol == 'ADMIN' else '#' }}"

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}ETLF - Saldo en Texto {% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-file-text"></i>
+            Reporte de Movimientos y Saldos (Texto)
+        </div>
+        <div class="card-body">
+            <form method="get" action="{{ url_for('reportes.rep_saldo_texto') }}" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Fecha a Mostrar Inicial</label>
+                    <input type="date" class="form-control" name="fecha_mostrar_inicial"
+                           value="{{ fecha_mostrar_inicial }}" min="{{ fecha_base }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Final de Cálculo</label>
+                    <input type="date" class="form-control" name="fecha_calculo_final"
+                           value="{{ fecha_calculo_final }}" required>
+                </div>
+                <div class="col-md-6 d-flex align-items-end gap-2">
+                    <button type="submit" name="generar" value="1" class="btn btn-primary">
+                        <i class="bi bi-eye"></i> Generar Texto
+                    </button>
+                    {% if texto %}
+                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalTexto">
+                        <i class="bi bi-card-text"></i> Ver Texto
+                    </button>
+                    {% endif %}
+                    <a href="{{ url_for('reportes.reportes') }}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> Regresar
+                    </a>
+                </div>
+                <div class="col-12">
+                    <small class="text-muted">
+                        El saldo siempre se calcula desde {{ fecha_base }}. La fecha inicial solo decide desde qué día se muestran las líneas.
+                    </small>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if texto %}
+<!-- Ventana modal con el texto del reporte -->
+<div class="modal fade" id="modalTexto" tabindex="-1" aria-labelledby="modalTextoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTextoLabel">
+                    <i class="bi bi-card-text"></i> Reporte de Movimientos y Saldos
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <pre id="texto-reporte" style="font-family: 'Courier New', Courier, monospace; font-size: 13px; line-height: 1.35; white-space: pre; background: #ffffff; color: #000000; margin: 0; padding: 12px; overflow-x: auto;">{{ texto }}</pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="btn-copiar-todo">
+                    <i class="bi bi-clipboard"></i> Copiar todo
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        new bootstrap.Modal(document.getElementById('modalTexto')).show();
+
+        document.getElementById('btn-copiar-todo').addEventListener('click', function () {
+            const texto = document.getElementById('texto-reporte').textContent;
+            const boton = this;
+            navigator.clipboard.writeText(texto).then(function () {
+                boton.innerHTML = '<i class="bi bi-check2"></i> Copiado';
+                setTimeout(function () {
+                    boton.innerHTML = '<i class="bi bi-clipboard"></i> Copiar todo';
+                }, 1500);
+            }, function () {
+                alert('No se pudo copiar el texto');
+            });
+        });
+    });
+</script>
+{% endif %}
+{% endblock %}
