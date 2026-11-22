@@ -277,6 +277,24 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
             [FECHA_BASE_SALDO, fecha_calculo_fin],
         )
         prestamos = cursor.fetchall()
+
+        # Pagos de esos préstamos (recibos activos, aporte PRESTAMO) -> ingresos
+        cursor.execute(
+            """SELECT r.fecha AS fecha, rd.prestamo AS prestamo_id, rd.monto,
+                      r.serie AS recibo_serie, r.numero AS recibo_numero,
+                      s.nombre AS socio_nombre,
+                      (SELECT t.descripcion FROM a_tipos t
+                        WHERE t.tipo = 'DEUDA' AND t.codigo = p.tipo_prestamo LIMIT 1) AS tipo_desc
+                 FROM a_recibos_detalle rd
+                 JOIN a_recibos r ON r.id = rd.recibo AND r.active = 'S'
+                 JOIN a_prestamos p ON p.id = rd.prestamo AND p.check_rep1 = 'S'
+                 JOIN a_padrones pr ON pr.id = p.padron
+                 JOIN a_socios s ON s.id = pr.socio
+                WHERE rd.aporte = 'PRESTAMO' AND r.fecha BETWEEN %s AND %s
+                ORDER BY r.fecha, rd.id""",
+            [FECHA_BASE_SALDO, fecha_calculo_fin],
+        )
+        pagos_prestamos = cursor.fetchall()
     finally:
         cursor.close()
         connection.close()
@@ -286,6 +304,7 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
     for r in ingresos:
         glosa = f"{APORTES_INGRESO_SALDO[r['aporte']]} ({r['n']} recibos)"
         movimientos.append((r['fecha'], 0, glosa, float(r['total']), 0.0))
+    # Préstamo seleccionado (check_rep1 = 'S') -> egreso por el monto
     for p in prestamos:
         monto = p['monto_aprobado'] if p['monto_aprobado'] is not None else p['monto_solicitado']
         nombre = (p['socio_nombre'] or '').strip()
@@ -293,7 +312,16 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
             nombre = ' '.join(w.capitalize() for w in nombre.split())
         tipo = (p['tipo_desc'] or 'Préstamo').strip()
         glosa = f"{nombre or 'Sin socio'} / {tipo} / #{p['id']}"
-        movimientos.append((p['fecha'], 0, glosa, float(monto or 0), 0.0))
+        movimientos.append((p['fecha'], 1, glosa, 0.0, float(monto or 0)))
+
+    # Pagos de esos préstamos en recibos (aporte PRESTAMO) -> ingreso
+    for pg in pagos_prestamos:
+        nombre = (pg['socio_nombre'] or '').strip()
+        if nombre and nombre == nombre.upper():
+            nombre = ' '.join(w.capitalize() for w in nombre.split())
+        recibo = f"{(pg['recibo_serie'] or '').strip()}-{(pg['recibo_numero'] or '').strip()}"
+        glosa = f"{nombre or 'Sin socio'} / Pago Préstamo / #{pg['prestamo_id']} / Rec: {recibo}"
+        movimientos.append((pg['fecha'], 0, glosa, float(pg['monto'] or 0), 0.0))
     for s in salidas:
         nombre = (s['beneficiario_nombre'] or '').strip()
         if nombre and nombre == nombre.upper():
