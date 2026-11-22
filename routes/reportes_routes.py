@@ -252,11 +252,13 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
         ingresos = cursor.fetchall()
 
         cursor.execute(
-            """SELECT fecha_solicitud AS fecha, id, beneficiario_nombre, tipo_salida, monto
-                 FROM a_salidas
-                WHERE estado = 'CONFIRMADO' AND check_rep1 = 'S'
-                  AND fecha_solicitud BETWEEN %s AND %s
-                ORDER BY fecha_solicitud, id""",
+            """SELECT s.fecha_solicitud AS fecha, s.id, s.beneficiario_nombre, s.tipo_salida, s.numero_doc, s.monto,
+                      (SELECT t.descripcion FROM a_tipos t
+                        WHERE t.tipo = 'SALIDA' AND t.codigo = s.tipo_salida LIMIT 1) AS tipo_desc
+                 FROM a_salidas s
+                WHERE s.estado = 'CONFIRMADO' AND s.check_rep1 = 'S'
+                  AND s.fecha_solicitud BETWEEN %s AND %s
+                ORDER BY s.fecha_solicitud, s.id""",
             [FECHA_BASE_SALDO, fecha_calculo_fin],
         )
         salidas = cursor.fetchall()
@@ -273,7 +275,10 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
         nombre = (s['beneficiario_nombre'] or '').strip()
         if nombre and nombre == nombre.upper():
             nombre = ' '.join(w.capitalize() for w in nombre.split())
-        glosa = f"{nombre or 'Sin beneficiario'} - Salida {s['tipo_salida']}"
+        numero = (s['numero_doc'] or '').strip()
+        referencia = numero if numero else (s['tipo_salida'] or '')
+        descripcion_tipo = (s['tipo_desc'] or s['tipo_salida'] or '').strip()
+        glosa = f"{nombre or 'Sin beneficiario'} / {descripcion_tipo} / {referencia}"
         movimientos.append((s['fecha'], 1, glosa, 0.0, float(s['monto'])))
     movimientos.sort(key=lambda m: (m[0], m[1], m[2]))
 
@@ -306,7 +311,7 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
 
 
 def formatear_texto_saldo(resultado, fecha_mostrar_ini, fecha_calculo_fin):
-    ancho_glosa = 52
+    ancho_glosa = 80
     cab = f"{'Fecha':<11}{'Glosa':<{ancho_glosa}}{'Ingresos':>13}{'Egresos':>13}{'Saldo':>15}"
     linea_sep = '-' * len(cab)
     out = [
