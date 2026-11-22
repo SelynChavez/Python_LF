@@ -309,6 +309,7 @@ APR_PRESTAMO = "UPDATE a_prestamos SET estado='aprobado',fecha_aprobacion=curdat
 RCH_PRESTAMO = "UPDATE a_prestamos SET estado='rechazado' WHERE id = %s"
 UPD_PRESTAMO_CUOTA_ESTADO = "UPDATE a_prestamos SET cuota=%s, estado=%s, cajero=%s, webuser=%s, fecha_aprobacion=COALESCE(%s, fecha_aprobacion), tipo_caja=%s, modified=NOW() WHERE id=%s"
 UPD_PRESTAMO_CUOTA = "UPDATE a_prestamos SET cuota=%s, cajero=%s, webuser=%s, fecha_aprobacion=COALESCE(%s, fecha_aprobacion), tipo_caja=%s, modified=NOW() WHERE id=%s"
+UPD_PRESTAMO_CHECK_REP1 = "UPDATE a_prestamos SET check_rep1 = %s WHERE id = %s"
 DROPLIST_DEUDAS = "SELECT tp.* FROM a_tipos tp WHERE tp.tipo='DEUDA' "
 DROPLIST_APORTES_SALDO_X_PADRON = "SELECT aporte codigo,descripcion,aportado,retirado,(aportado-retirado) saldo FROM av_total_aportes_x_padron WHERE padron='$pad$' and aporte in (select codigo from a_tipos where tipo='APORTE' and atributo4='S') ORDER by 1"
 SELECT_PRESTAMOS_1 = """

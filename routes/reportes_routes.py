@@ -262,6 +262,21 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
             [FECHA_BASE_SALDO, fecha_calculo_fin],
         )
         salidas = cursor.fetchall()
+
+        # Préstamos marcados en Rep.1 (check_rep1 = 'S') se consideran ingresos
+        cursor.execute(
+            """SELECT p.id, p.fecha_solicitud AS fecha, p.monto_aprobado, p.monto_solicitado,
+                      s.nombre AS socio_nombre,
+                      (SELECT t.descripcion FROM a_tipos t
+                        WHERE t.tipo = 'DEUDA' AND t.codigo = p.tipo_prestamo LIMIT 1) AS tipo_desc
+                 FROM a_prestamos p
+                 JOIN a_padrones pr ON pr.id = p.padron
+                 JOIN a_socios s ON s.id = pr.socio
+                WHERE p.check_rep1 = 'S' AND p.fecha_solicitud BETWEEN %s AND %s
+                ORDER BY p.fecha_solicitud, p.id""",
+            [FECHA_BASE_SALDO, fecha_calculo_fin],
+        )
+        prestamos = cursor.fetchall()
     finally:
         cursor.close()
         connection.close()
@@ -271,6 +286,14 @@ def generar_texto_saldo(fecha_mostrar_ini, fecha_calculo_fin):
     for r in ingresos:
         glosa = f"{APORTES_INGRESO_SALDO[r['aporte']]} ({r['n']} recibos)"
         movimientos.append((r['fecha'], 0, glosa, float(r['total']), 0.0))
+    for p in prestamos:
+        monto = p['monto_aprobado'] if p['monto_aprobado'] is not None else p['monto_solicitado']
+        nombre = (p['socio_nombre'] or '').strip()
+        if nombre and nombre == nombre.upper():
+            nombre = ' '.join(w.capitalize() for w in nombre.split())
+        tipo = (p['tipo_desc'] or 'Préstamo').strip()
+        glosa = f"{nombre or 'Sin socio'} / {tipo} / #{p['id']}"
+        movimientos.append((p['fecha'], 0, glosa, float(monto or 0), 0.0))
     for s in salidas:
         nombre = (s['beneficiario_nombre'] or '').strip()
         if nombre and nombre == nombre.upper():

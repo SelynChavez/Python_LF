@@ -49,6 +49,7 @@
                     </form>    
                     <!-- Barra de búsqueda -->
                     <div class="table-responsive">
+                        {% set mostrar_rep1 = (p5 == 'EFECTIVO') %}
                         <table class="table table-compact table-hover">
                             <thead class="table-light">
                                 <tr>
@@ -63,6 +64,9 @@
                                     <th>Cajero</th>
                                     <th>Estado</th>
                                     <th style="width:2%" title="Tipo de Caja">*</th>
+                                    {% if mostrar_rep1 %}
+                                    <th style="width:2%; text-align:center" title="Marcar para el informe">Rep.1</th>
+                                    {% endif %}
                                     <th width="15%">Acciones</th>
                                 </tr>
                             </thead>
@@ -94,6 +98,15 @@
                                         {% endif %}
                                     </td>
                                     <td style="text-align:center"><small>{{ 'B' if prestamo.tipo_caja == 'BANCOS' else 'E' }}</small></td>
+                                    {% if mostrar_rep1 %}
+                                    <td style="text-align:center">
+                                        {% if prestamo.tipo_caja != 'BANCOS' %}
+                                        <input type="checkbox" class="form-check-input chk-rep1-prestamo" data-id="{{ prestamo.id }}"
+                                               {{ 'checked' if prestamo.check_rep1 == 'S' }}
+                                               onchange="actualizarCheckRep1Prestamo(this)">
+                                        {% endif %}
+                                    </td>
+                                    {% endif %}
                                     <td>
                                         {% if prestamo.estado == 'pendiente' or prestamo.estado == 'evaluacion' %}
                                         <form action="{{ url_for('prestamos.aprobar_prestamo', prestamo_id=prestamo.id) }}"
@@ -152,7 +165,7 @@
                         <td style="text-align:right"><strong>S/{{ "{:,.2f}".format(total)}}</strong></td>
                         <td></td>
                         <td style="text-align:right;color:red"><strong>S/{{ "{:,.2f}".format(totsp)}}</strong></td>
-                        <td colspan="5"></td>
+                        <td colspan="{{ 6 if mostrar_rep1 else 5 }}"></td>
                     </tr>
                 </tfoot>
             </table>
@@ -272,6 +285,34 @@ document.addEventListener('DOMContentLoaded', function() {
     editarPrestamoModalObj = new bootstrap.Modal(document.getElementById('editarPrestamoModal'));
     detallePagosModalObj = new bootstrap.Modal(document.getElementById('detallePagosModal'));
 });
+
+// Guarda en línea a_prestamos.check_rep1 ('S' / 'N') al marcar/desmarcar
+function actualizarCheckRep1Prestamo(checkbox) {
+    const id = checkbox.dataset.id;
+    const valor = checkbox.checked ? 'S' : 'N';
+    checkbox.disabled = true;
+
+    fetch('/api/prestamos/check_rep1', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: id, valor: valor})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!data.success) {
+            checkbox.checked = !checkbox.checked;
+            alert('Error al guardar: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        checkbox.checked = !checkbox.checked;
+        alert('Error de conexión al guardar');
+    })
+    .finally(() => {
+        checkbox.disabled = false;
+    });
+}
 
 function abrirDetallePagos(prestamoId) {
     document.getElementById('prestamoNumero').textContent = prestamoId;

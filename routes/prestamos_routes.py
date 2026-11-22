@@ -268,6 +268,27 @@ def actualizar_prestamo(prestamo_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+@prestamos_bp.route('/api/prestamos/check_rep1', methods=['POST'])
+def actualizar_check_rep1_prestamo():
+    try:
+        data = request.get_json(silent=True) or {}
+        prestamo_id = data.get('id')
+        valor = 'S' if data.get('valor') in (True, 'S', 's', 1, '1') else 'N'
+        if not prestamo_id:
+            return jsonify({'success': False, 'error': 'Falta el id'})
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(sqlconstants.UPD_PRESTAMO_CHECK_REP1, (valor, prestamo_id))
+            conn.commit()
+            return jsonify({'success': True, 'valor': valor})
+        finally:
+            cursor.close()
+            conn.close()
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @prestamos_bp.route('/api/prestamos/<int:prestamo_id>/pagos', methods=['GET'])
 def obtener_pagos_prestamo(prestamo_id):
     """Obtiene todos los pagos de un préstamo desde a_recibos y a_recibos_detalle"""
