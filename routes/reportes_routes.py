@@ -375,6 +375,59 @@ def rep_saldo_texto():
                            texto=texto)
 
 
+@reportes_bp.route('/rep_saldo_texto/pdf')
+@login_required
+def rep_saldo_texto_pdf():
+    if session.get('user_rol') != 'ADMIN':
+        flash('Acceso denegado.', 'danger')
+        return redirect(url_for('dashboard.dashboard'))
+
+    from reportlab.pdfgen import canvas as rl_canvas
+
+    hoy = datetime.date.today()
+    try:
+        f_ini = datetime.datetime.strptime(request.args.get('fecha_mostrar_inicial') or FECHA_BASE_SALDO.isoformat(), '%Y-%m-%d').date()
+        f_fin = datetime.datetime.strptime(request.args.get('fecha_calculo_final') or hoy.isoformat(), '%Y-%m-%d').date()
+    except ValueError:
+        flash('Fechas no válidas.', 'danger')
+        return redirect(url_for('reportes.rep_saldo_texto'))
+    if f_fin < f_ini:
+        flash('La fecha final de cálculo no puede ser menor que la fecha inicial.', 'danger')
+        return redirect(url_for('reportes.rep_saldo_texto'))
+
+    f_ini = max(f_ini, FECHA_BASE_SALDO)
+    try:
+        resultado = generar_texto_saldo(f_ini, f_fin)
+        texto = formatear_texto_saldo(resultado, f_ini, f_fin)
+    except Exception as e:
+        current_app.logger.error(f"Error en PDF de saldo texto: {e}")
+        flash(f'Error al generar el PDF: {e}', 'danger')
+        return redirect(url_for('reportes.rep_saldo_texto'))
+
+    buffer = BytesIO()
+    c = rl_canvas.Canvas(buffer, pagesize=landscape(A4))
+    ancho, alto = landscape(A4)
+    margen = 30
+    fuente, tamano = 'Courier', 8.5
+    alto_linea = 11
+    c.setFont(fuente, tamano)
+    y = alto - margen
+    for linea in texto.split('\n'):
+        if y < margen:
+            c.showPage()
+            c.setFont(fuente, tamano)
+            y = alto - margen
+        c.drawString(margen, y, linea)
+        y -= alto_linea
+    c.save()
+
+    nombre = f"saldo_{f_ini:%Y%m%d}_{f_fin:%Y%m%d}.pdf"
+    response = make_response(buffer.getvalue())
+    response.headers['Content-Type'] = 'application/pdf'
+    response.headers['Content-Disposition'] = f'inline; filename={nombre}'
+    return response
+
+
 @reportes_bp.route('/rep_ingresos_entre_fechas')
 @login_required
 def rep_ingresos_entre_fechas():

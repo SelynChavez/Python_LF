@@ -58,6 +58,10 @@
                 <pre id="texto-reporte" style="font-family: 'Courier New', Courier, monospace; font-size: 13px; line-height: 1.35; white-space: pre; background: #ffffff; color: #000000; margin: 0; padding: 12px; overflow-x: auto;">{{ texto }}</pre>
             </div>
             <div class="modal-footer">
+                <a href="{{ url_for('reportes.rep_saldo_texto_pdf', fecha_mostrar_inicial=fecha_mostrar_inicial, fecha_calculo_final=fecha_calculo_final) }}"
+                   target="_blank" class="btn btn-danger">
+                    <i class="bi bi-file-pdf"></i> Descargar PDF
+                </a>
                 <button type="button" class="btn btn-primary" id="btn-copiar-todo">
                     <i class="bi bi-clipboard"></i> Copiar todo
                 </button>
