@@ -631,6 +631,22 @@ WHERE v.fecha >= date('$p1$')
 ORDER BY m.numero, v.fecha DESC, v.id DESC
 """
 
+# Conciliación diaria: reporte general (a_ventas_comb_padron) vs por máquina (a_ventas_comb)
+DIF_VENTAS_COMB_GENERAL = """
+SELECT v.fecha, ROUND(SUM(v.monto), 2) total
+FROM a_ventas_comb_padron v
+WHERE v.fecha BETWEEN %s AND %s
+GROUP BY v.fecha
+"""
+
+DIF_VENTAS_COMB_MAQUINA = """
+SELECT v.fecha, ROUND(SUM(v.galones_vendidos), 2) galones, ROUND(SUM(v.total_precio), 2) total
+FROM a_ventas_comb v
+LEFT JOIN a_maquinas m ON v.maquina = m.id
+WHERE v.fecha BETWEEN %s AND %s AND m.numero != 'MQ1U'
+GROUP BY v.fecha
+"""
+
 REP_VENTAS_UREA_MAQUINA = """
 SELECT
   m.numero machine_number,

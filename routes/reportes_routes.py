@@ -801,6 +801,60 @@ def rep_ventas_comb_maquina():
     return render_template('rep_ventas_comb_maquina.html', p1=p1, p2=p2, p3=p3, p5=p5, maquinas=maquinas, usuarios=usuarios, is_caja_or_grifero=is_caja_or_grifero, current_user=current_user)
 
 
+@reportes_bp.route('/rep_ventas_comb_diferencias')
+@login_required
+def rep_ventas_comb_diferencias():
+    if session.get('user_rol') not in ('ADMIN', 'GRIFERO', 'CAJA'):
+        flash('Acceso denegado.', 'danger')
+        return redirect(url_for('dashboard.dashboard'))
+
+    hoy = datetime.date.today()
+    try:
+        f_ini = datetime.datetime.strptime(request.args.get('fecha_desde') or hoy.isoformat(), '%Y-%m-%d').date()
+        f_fin = datetime.datetime.strptime(request.args.get('fecha_hasta') or hoy.isoformat(), '%Y-%m-%d').date()
+    except ValueError:
+        flash('Fechas no válidas.', 'danger')
+        f_ini, f_fin = hoy, hoy
+
+    filas = []
+    totales = {'galones': 0.0, 'maquina': 0.0, 'general': 0.0, 'diferencia': 0.0}
+    generado = False
+    if request.args.get('generar'):
+        if f_fin < f_ini:
+            flash('La fecha final no puede ser menor que la fecha inicial.', 'danger')
+        else:
+            connection = get_db_connection()
+            if not connection:
+                flash('No se pudo conectar a la base de datos.', 'danger')
+            else:
+                try:
+                    cursor = connection.cursor(dictionary=True)
+                    cursor.execute(sqlconstants.DIF_VENTAS_COMB_GENERAL, (f_ini, f_fin))
+                    general = {r['fecha']: float(r['total'] or 0) for r in cursor.fetchall()}
+                    cursor.execute(sqlconstants.DIF_VENTAS_COMB_MAQUINA, (f_ini, f_fin))
+                    maquina = {r['fecha']: (float(r['galones'] or 0), float(r['total'] or 0)) for r in cursor.fetchall()}
+                    cursor.close()
+                finally:
+                    connection.close()
+
+                for fecha in sorted(set(general) | set(maquina)):
+                    galones, total_maq = maquina.get(fecha, (0.0, 0.0))
+                    total_gen = general.get(fecha, 0.0)
+                    dif = round(total_maq - total_gen, 2)
+                    filas.append({'fecha': fecha, 'galones': galones, 'maquina': total_maq,
+                                  'general': total_gen, 'diferencia': dif})
+                    totales['galones'] += galones
+                    totales['maquina'] += total_maq
+                    totales['general'] += total_gen
+                    totales['diferencia'] += dif
+                totales = {k: round(v, 2) for k, v in totales.items()}
+                generado = True
+
+    return render_template('rep_ventas_comb_diferencias.html',
+                           fecha_desde=f_ini.isoformat(), fecha_hasta=f_fin.isoformat(),
+                           filas=filas, totales=totales, generado=generado)
+
+
 @reportes_bp.route('/rep_ventas_urea_maquina')
 @login_required
 def rep_ventas_urea_maquina():

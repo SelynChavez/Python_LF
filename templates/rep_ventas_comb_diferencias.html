@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}ETLF - Conciliación Ventas Combustible {% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-arrow-left-right"></i>
+            Conciliación de Ventas de Combustible por Día
+        </div>
+        <div class="card-body">
+            <form method="get" action="{{ url_for('reportes.rep_ventas_comb_diferencias') }}" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Desde</label>
+                    <input type="date" class="form-control" name="fecha_desde" value="{{ fecha_desde }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Hasta</label>
+                    <input type="date" class="form-control" name="fecha_hasta" value="{{ fecha_hasta }}" required>
+                </div>
+                <div class="col-md-6 d-flex align-items-end gap-2">
+                    <button type="submit" name="generar" value="1" class="btn btn-primary">
+                        <i class="bi bi-eye"></i> Generar
+                    </button>
+                    <a href="{{ url_for('reportes.reportes') }}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> Regresar
+                    </a>
+                </div>
+                <div class="col-12">
+                    <small class="text-muted">
+                        Diferencia = Total por máquina − Total del reporte general. Se excluye la máquina MQ1U, igual que en el reporte por máquina.
+                    </small>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if generado %}
+    <div class="card mt-3">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Fecha</th>
+                            <th class="text-end">Galones (máquina)</th>
+                            <th class="text-end">Total S/ máquina</th>
+                            <th class="text-end">Total S/ reporte general</th>
+                            <th class="text-end">Diferencia S/</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in filas %}
+                        <tr>
+                            <td>{{ f.fecha.strftime('%d/%m/%Y') }}</td>
+                            <td class="text-end">{{ "{:,.2f}".format(f.galones) }}</td>
+                            <td class="text-end">S/ {{ "{:,.2f}".format(f.maquina) }}</td>
+                            <td class="text-end">S/ {{ "{:,.2f}".format(f.general) }}</td>
+                            <td class="text-end fw-bold {{ 'text-danger' if f.diferencia != 0 else 'text-success' }}">
+                                S/ {{ "{:,.2f}".format(f.diferencia) }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">No hay ventas en el periodo seleccionado</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if filas %}
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td>TOTAL</td>
+                            <td class="text-end">{{ "{:,.2f}".format(totales.galones) }}</td>
+                            <td class="text-end">S/ {{ "{:,.2f}".format(totales.maquina) }}</td>
+                            <td class="text-end">S/ {{ "{:,.2f}".format(totales.general) }}</td>
+                            <td class="text-end {{ 'text-danger' if totales.diferencia != 0 else 'text-success' }}">
+                                S/ {{ "{:,.2f}".format(totales.diferencia) }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
