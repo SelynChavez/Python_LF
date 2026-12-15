@@ -1,4 +1,4 @@
-from flask import render_template, request, redirect, url_for, flash, session, send_file, jsonify
+from flask import render_template, request, redirect, url_for, flash, session, send_file, jsonify, current_app
 from functools import wraps
 from mysql.connector import Error
 from decimal import Decimal
@@ -45,6 +45,19 @@ def _saldo_cobro_comb(connection, pad):
     except Exception as e:
         print(f"Error al calcular saldo COBRO.COMB: {e}")
         return 0.0
+
+
+def _recibo_tiene_detalle(connection, recibo_id):
+    """Bloquea la fila del recibo y devuelve True si ya tiene detalles grabados.
+
+    Evita que un doble envío del formulario vuelva a insertar los aportes.
+    """
+    cur = connection.cursor()
+    cur.execute("SELECT id FROM a_recibos WHERE id = %s FOR UPDATE", (recibo_id,))
+    cur.execute("SELECT COUNT(*) FROM a_recibos_detalle WHERE recibo = %s", (recibo_id,))
+    n = cur.fetchone()[0]
+    cur.close()
+    return n > 0
 
 
 def _generar_pdf_recibo(ser, num, pad, nom, fec, items, recibo_id=None):
@@ -370,6 +383,12 @@ def crear_recibo_s5():
                     connection.close()
             if act == '*':
                 try:
+                    if _recibo_tiene_detalle(connection, lid):
+                        connection.rollback()
+                        connection.close()
+                        current_app.logger.warning(f"DUPLICADO EVITADO: recibo {lid} ya tiene detalles; no se grabo de nuevo el bloque de aportes")
+                        flash(f'DUPLICACION EVITADA: el recibo {lid} ya tenia grabado su bloque de detalles. Se cancelo la grabacion para no duplicar todos los aportes.', 'warning')
+                        return render_template('crear_recibo_s5.html', act='-', fec=datetime.datetime.now().strftime('%Y-%m-%d'), pad=0, com='', nom='', but='Continuar')
                     lin = 0
                     total = 0
                     nom = request.form.get('nom')
@@ -468,6 +487,12 @@ def crear_recibo_s4():
                     connection.close()
             if act == '*':
                 try:
+                    if _recibo_tiene_detalle(connection, lid):
+                        connection.rollback()
+                        connection.close()
+                        current_app.logger.warning(f"DUPLICADO EVITADO: recibo {lid} ya tiene detalles; no se grabo de nuevo el bloque de aportes")
+                        flash(f'DUPLICACION EVITADA: el recibo {lid} ya tenia grabado su bloque de detalles. Se cancelo la grabacion para no duplicar todos los aportes.', 'warning')
+                        return render_template('crear_recibo_s4.html', act='-', fec=datetime.datetime.now().strftime('%Y-%m-%d'), pad=0, com='', nom='', but='Continuar')
                     lin = 0
                     total = 0
                     nom = request.form.get('nom')
@@ -566,6 +591,12 @@ def crear_recibo_s3():
                     connection.close()
             if act == '*':
                 try:
+                    if _recibo_tiene_detalle(connection, lid):
+                        connection.rollback()
+                        connection.close()
+                        current_app.logger.warning(f"DUPLICADO EVITADO: recibo {lid} ya tiene detalles; no se grabo de nuevo el bloque de aportes")
+                        flash(f'DUPLICACION EVITADA: el recibo {lid} ya tenia grabado su bloque de detalles. Se cancelo la grabacion para no duplicar todos los aportes.', 'warning')
+                        return render_template('crear_recibo_s3.html', act='-', fec=datetime.datetime.now().strftime('%Y-%m-%d'), pad=0, com='', nom='', but='Continuar')
                     lin = 0
                     total = 0
                     nom = request.form.get('nom')
