@@ -54,6 +54,7 @@ def _recibo_tiene_detalle(connection, recibo_id):
     """
     cur = connection.cursor()
     cur.execute("SELECT id FROM a_recibos WHERE id = %s FOR UPDATE", (recibo_id,))
+    cur.fetchall()  # leer el resultado antes de la siguiente consulta (mysql-connector)
     cur.execute("SELECT COUNT(*) FROM a_recibos_detalle WHERE recibo = %s", (recibo_id,))
     n = cur.fetchone()[0]
     cur.close()
