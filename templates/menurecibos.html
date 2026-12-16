@@ -91,6 +91,19 @@
         </div>
     </div>
 
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card dashboard-card">
+            <div class="dashboard-icon">
+                <i class="bi bi-files"></i>
+            </div>
+            <h3>Detalles Duplicados</h3>
+            <p>Revisión de aportes repetidos en recibos (BD)</p>
+            <a href="{{ url_for('recibos.recibos_duplicados') }}" class="btn btn-danger">
+                <i class="bi bi-search"></i> Revisar Duplicados
+            </a>
+        </div>
+    </div>
+
 </div>
 
 {% endblock %}

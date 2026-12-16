@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}ETLF - Recibos con detalles duplicados {% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-files"></i> Recibos con detalles duplicados (a_recibos_detalle)
+        </div>
+        <div class="card-body">
+            <form method="get" action="{{ url_for('recibos.recibos_duplicados') }}" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Serie</label>
+                    <select class="form-select" name="serie">
+                        <option value="" {{ 'selected' if not serie }}>Todas</option>
+                        {% for s in ['1','2','3','4','5','6'] %}
+                        <option value="{{ s }}" {{ 'selected' if serie == s }}>Serie {{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search"></i> Consultar</button>
+                </div>
+                <div class="col-md-2">
+                    <a href="{{ url_for('dashboard.menurecibos') }}" class="btn btn-secondary w-100"><i class="bi bi-arrow-left"></i> Regresar</a>
+                </div>
+            </form>
+            <div class="mt-3">
+                <span class="badge bg-secondary">Recibos afectados: {{ grupos|length }}</span>
+                <span class="badge bg-danger">Detalles sobrantes: {{ total_sobran }}</span>
+                <span class="badge bg-danger">Monto sobrante: S/ {{ "{:,.2f}".format(monto_sobra) }}</span>
+                <small class="text-muted ms-2">Sugerencia: se conserva el primer detalle (id menor) y se marcan los demás.</small>
+            </div>
+        </div>
+    </div>
+
+    {% if not grupos %}
+    <div class="alert alert-success mt-3">No hay recibos con detalles duplicados{{ ' en la serie ' ~ serie if serie }}.</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('recibos.eliminar_duplicados') }}" id="formEliminar"
+          onsubmit="return confirm('¿Eliminar los detalles marcados? Esta acción borra filas de a_recibos_detalle y no se puede deshacer.');">
+        <input type="hidden" name="serie" value="{{ serie }}">
+
+        {% for g in grupos %}
+        {% set c = g.cabecera %}
+        <div class="card mt-3 recibo-card" data-total-antes="{{ '%.2f' % g.total_antes }}">
+            <div class="card-header d-flex justify-content-between">
+                <span><b>Serie {{ c.serie }} · N° {{ c.numero }}</b> · recibo id {{ c.recibo }}</span>
+                <span class="text-muted">{{ c.fecha }}</span>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm mb-3">
+                    <tbody>
+                        <tr><th style="width:18%">Padrón</th><td>{{ c.padron }}</td><th style="width:18%">Socio</th><td>{{ c.socio_nombre or '—' }}</td></tr>
+                        <tr><th>Fecha</th><td>{{ c.fecha }}</td><th>Fecha de giro</th><td>{{ c.giro }}</td></tr>
+                        <tr><th>Activo (active)</th><td>{{ c.active }}</td><th>Usuario / modificado</th><td>{{ c.recibo_usuario }} · {{ c.recibo_modified }}</td></tr>
+                        <tr><th>Comentarios</th><td colspan="3">{{ c.comentarios or '' }}</td></tr>
+                    </tbody>
+                </table>
+
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            {% if es_admin %}<th style="width:6%">Eliminar</th>{% endif %}
+                            <th>ID detalle</th>
+                            <th>Aporte</th>
+                            <th>Préstamo</th>
+                            <th>Tipo deuda</th>
+                            <th class="text-end">Monto</th>
+                            <th>Modificado</th>
+                            <th>Usuario</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for it in g['items'] %}
+                        <tr class="{{ 'table-danger' if it.duplicado else '' }}">
+                            {% if es_admin %}
+                            <td class="text-center">
+                                {% if it.duplicado %}
+                                <input type="checkbox" class="form-check-input chk-dup" name="ids" value="{{ it.id }}"
+                                       data-monto="{{ '%.2f' % it.monto }}" checked onchange="recalcularRecibo(this)">
+                                {% endif %}
+                            </td>
+                            {% endif %}
+                            <td>{{ it.id }}</td>
+                            <td>{{ it.aporte }}</td>
+                            <td>{{ it.prestamo }}</td>
+                            <td>{{ it.tipodeuda or '' }}</td>
+                            <td class="text-end">S/ {{ "{:,.2f}".format(it.monto) }}</td>
+                            <td>{{ it.modified }}</td>
+                            <td>{{ it.usuario }}</td>
+                            <td>{% if it.duplicado %}<span class="badge bg-danger">Duplicado (sobra)</span>{% else %}<span class="badge bg-success">Conservar</span>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="d-flex justify-content-end gap-4">
+                    <div>Total antes: <b>S/ {{ "{:,.2f}".format(g.total_antes) }}</b></div>
+                    <div>Total después: <b class="total-despues">S/ {{ "{:,.2f}".format(g.total_despues) }}</b></div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if es_admin and grupos %}
+        <div class="text-end mt-3 mb-5">
+            <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Eliminar marcados</button>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<script>
+function recalcularRecibo(chk) {
+    const card = chk.closest('.recibo-card');
+    const total = parseFloat(card.dataset.totalAntes);
+    let quitar = 0;
+    card.querySelectorAll('.chk-dup').forEach(function (c) {
+        if (c.checked) quitar += parseFloat(c.dataset.monto);
+    });
+    const despues = (total - quitar).toFixed(2);
+    card.querySelector('.total-despues').textContent = 'S/ ' + Number(despues).toLocaleString('en-US', {minimumFractionDigits: 2});
+}
+</script>
+{% endblock %}
