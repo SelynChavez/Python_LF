@@ -748,7 +748,7 @@ UNION ALL
 
 SELECT
     r.id,
-    DATE_FORMAT(r.fecha_retiro, '%d/%m/%y') as fecha,
+    DATE_FORMAT(r.fecha_solicitud, '%d/%m/%y') as fecha,
     'Retiro' salida_desc,
     r.tipo_aporte as tipo_salida,
     SUBSTR(COALESCE(nombPadronSocio(r.padron)), 1, 22) as beneficiario,
@@ -756,15 +756,15 @@ SELECT
     CAST(r.id AS CHAR) as numero_doc,
     ifnull(r.monto_retirado, 0) as monto,
     COALESCE(UPPER(r.cajero), '') as cajero,
-    DATE_FORMAT(r.fecha_retiro, '%Y-%m-%d') as fecha_orden, 'EFECTIVO' tipo_caja
+    DATE_FORMAT(r.fecha_solicitud, '%Y-%m-%d') as fecha_orden, 'EFECTIVO' tipo_caja
 FROM a_retiros r
 WHERE
-    DATE(r.fecha_retiro) BETWEEN DATE('$p1$') AND DATE('$p2$')
+    DATE(r.fecha_solicitud) BETWEEN DATE('$p1$') AND DATE('$p2$')
     AND ('RETIRO' = '$p3$' OR '$p3$' = '0')
     AND ('PADRON' = '$p4$' OR '$p4$' = '0')
     AND (LOWER(SUBSTR(COALESCE(nombPadronSocio(r.padron), CONCAT('Padron #', r.padron)), 1, 25)) LIKE '%$p5$%' OR '$p5$' = '')
     AND (CAST(r.id AS CHAR) LIKE '%$p6$%' OR '$p6$' = '')
-    AND (SUBSTR(r.fecha_retiro, 1, 6) = '$p7$' OR '$p7$' = '')
+    AND (SUBSTR(r.fecha_solicitud, 1, 6) = '$p7$' OR '$p7$' = '')
     AND (COALESCE(UPPER(r.cajero), '') = UPPER('$p8$') OR '$p8$' = 'todos')
     AND ('$p9$' = 'EFECTIVO')
     AND r.estado in ('aprobado')
