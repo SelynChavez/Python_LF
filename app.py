@@ -77,6 +77,15 @@ GRIFERO_ALLOWED_ENDPOINTS = {
     'static',
 }
 
+@app.before_request
+def registrar_tipo_cambio_diario():
+    """En la primera petición del día registra el tipo de cambio SUNAT en a_tc."""
+    if request.endpoint == 'static':
+        return
+    from utils.database import get_db_connection
+    from utils.tipo_cambio import asegurar_tipo_cambio
+    asegurar_tipo_cambio(get_db_connection)
+
 #@app.before_request
 #def restringir_grifero():
 #    if session.get('user_rol') == 'GRIFERO':
